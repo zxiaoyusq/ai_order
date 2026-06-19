@@ -1,0 +1,262 @@
+### =========================================================
+###  AI 研发者接单平台 — 端到端 Smoke Test (.http)
+### ---------------------------------------------------------
+###  在 IntelliJ IDEA / VS Code (REST Client 扩展) 中按顺序
+###  点击 "Send Request" 即可走完 17 步验收链路。
+###
+###  前置：docker compose up -d --build 已启动。
+###  也可改 @host 指向本地开发服务器。
+### =========================================================
+
+@host = http://localhost:8080
+@adminToken =
+@devToken =
+@clientToken =
+@serviceId =
+@demandId =
+@quoteId =
+@orderId =
+
+### 0. 健康检查
+GET {{host}}/api/health
+
+### ---------------------------------------------------------
+###  管理员
+### ---------------------------------------------------------
+
+### 1. 管理员登录
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123456"
+}
+
+> {%
+client.global.set("adminToken", response.body.data.token);
+%}
+
+### ---------------------------------------------------------
+###  工程师：注册（如已存在则改用 dev_demo 登录）
+### ---------------------------------------------------------
+
+### 2. 工程师登录（使用预置 dev_demo）
+# @name devLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "dev_demo",
+  "password": "dev123456"
+}
+
+> {%
+client.global.set("devToken", response.body.data.token);
+%}
+
+### 3. 工程师查看自己资料（DataInitializer 已预置）
+GET {{host}}/api/developer/profile
+Authorization: Bearer {{devToken}}
+
+### 4. 工程师更新主页（会自动 PENDING）
+PUT {{host}}/api/developer/profile
+Authorization: Bearer {{devToken}}
+Content-Type: application/json
+
+{
+  "title": "LLM 应用工程师 · RAG / Agent / 私有化部署",
+  "bio": "8 年研发经验，最近 3 年专注 LLM 应用落地。",
+  "skills": "LangChain, RAG, Agent, vLLM, FastAPI, PostgreSQL, pgvector",
+  "serviceCategories": "RAG 知识库, Agent 智能体, 大模型部署",
+  "yearsOfExperience": 8,
+  "priceMin": 5000,
+  "priceMax": 80000,
+  "availableStatus": "AVAILABLE",
+  "location": "北京 · 远程可",
+  "caseDescription": "· 某券商研报智能问答 RAG\n· 私有化 Qwen2 14B 部署"
+}
+
+### 5. 工程师发布服务包（DRAFT → 后续 publish）
+# @name createService
+POST {{host}}/api/developer/services
+Authorization: Bearer {{devToken}}
+Content-Type: application/json
+
+{
+  "title": "RAG 知识库系统开发（演示）",
+  "category": "RAG 知识库",
+  "description": "基于 LangChain + pgvector + FastAPI 的企业知识库问答系统",
+  "deliverables": "源码 + 部署文档 + Docker Compose",
+  "exclusions": "硬件采购、商业模型 API 充值、长期运维",
+  "price": 18000,
+  "deliveryDays": 14,
+  "afterSales": "30 天 Bug 免费修复"
+}
+
+> {%
+client.global.set("serviceId", response.body.data.id);
+%}
+
+### 6. 工程师上架服务
+PUT {{host}}/api/developer/services/{{serviceId}}/publish
+Authorization: Bearer {{devToken}}
+
+### ---------------------------------------------------------
+###  管理员审核
+### ---------------------------------------------------------
+
+### 7. 管理员审核工程师资料通过
+###  注意：传的是 developer_profile.id，可在 GET /api/admin/developers 中找到
+GET {{host}}/api/admin/developers?auditStatus=PENDING&page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### 7b. 用上一步返回的 profile id 替换 1，并 approve
+PUT {{host}}/api/admin/developers/1/approve
+Authorization: Bearer {{adminToken}}
+
+### 8. 管理员审核服务包通过
+PUT {{host}}/api/admin/services/{{serviceId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------
+###  需求方
+### ---------------------------------------------------------
+
+### 9. 需求方登录
+# @name clientLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "client_demo",
+  "password": "client123456"
+}
+
+> {%
+client.global.set("clientToken", response.body.data.token);
+%}
+
+### 10. 需求方发布需求
+# @name createDemand
+POST {{host}}/api/client/demands
+Authorization: Bearer {{clientToken}}
+Content-Type: application/json
+
+{
+  "title": "企业知识库问答系统开发（演示新）",
+  "category": "RAG 知识库",
+  "description": "5000 份 PDF/Word 内部文档，搭建支持自然语言问答 + 引用溯源的知识库系统。",
+  "skills": "LangChain, RAG, pgvector, FastAPI, Vue3",
+  "budgetMin": 15000,
+  "budgetMax": 30000,
+  "expectedDeliveryDays": 20,
+  "remote": true
+}
+
+> {%
+client.global.set("demandId", response.body.data.id);
+%}
+
+### 11. 需求方发布（DRAFT → PUBLISHED，待管理员审核）
+PUT {{host}}/api/client/demands/{{demandId}}/publish
+Authorization: Bearer {{clientToken}}
+
+### 12. 管理员审核需求通过
+PUT {{host}}/api/admin/demands/{{demandId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------
+###  工程师提交报价
+### ---------------------------------------------------------
+
+### 13. 工程师对该需求报价
+# @name submitQuote
+POST {{host}}/api/dev/quotes
+Authorization: Bearer {{devToken}}
+Content-Type: application/json
+
+{
+  "demandId": {{demandId}},
+  "amount": 22000,
+  "deliveryDays": 18,
+  "solution": "采用 LangChain + pgvector，分文档解析、切分、向量化、检索、问答、引用 6 个阶段。",
+  "deliverables": "源码 + 部署文档 + 演示视频",
+  "milestones": "第 1 周 PoC；第 2 周联调；第 3 周交付"
+}
+
+> {%
+client.global.set("quoteId", response.body.data.id);
+%}
+
+### ---------------------------------------------------------
+###  需求方接受 → 自动生成订单
+### ---------------------------------------------------------
+
+### 14. 需求方查看收到的报价
+GET {{host}}/api/client/quotes?demandId={{demandId}}
+Authorization: Bearer {{clientToken}}
+
+### 15. 需求方接受报价（事务：生成订单 + 其它报价 REJECTED + 需求 SELECTED）
+# @name acceptQuote
+PUT {{host}}/api/client/quotes/{{quoteId}}/accept
+Authorization: Bearer {{clientToken}}
+
+> {%
+client.global.set("orderId", response.body.data.order.id);
+%}
+
+### ---------------------------------------------------------
+###  订单全流程：支付 → 交付 → 验收
+### ---------------------------------------------------------
+
+### 16. 需求方模拟支付（WAIT_PAY → IN_PROGRESS）
+PUT {{host}}/api/orders/{{orderId}}/mock-pay
+Authorization: Bearer {{clientToken}}
+
+### 17. 工程师提交交付（IN_PROGRESS → WAIT_ACCEPTANCE）
+PUT {{host}}/api/orders/{{orderId}}/submit-delivery
+Authorization: Bearer {{devToken}}
+Content-Type: application/json
+
+{
+  "deliveryNote": "仓库：https://example.com/repo\n部署：https://example.com/demo\n账号：见 README"
+}
+
+### 18. 需求方验收（WAIT_ACCEPTANCE → COMPLETED）
+PUT {{host}}/api/orders/{{orderId}}/accept-delivery
+Authorization: Bearer {{clientToken}}
+
+### ---------------------------------------------------------
+###  管理后台收尾查看
+### ---------------------------------------------------------
+
+### 19. 管理员查看所有订单
+GET {{host}}/api/admin/orders?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### 20. 管理员查看用户、工程师、服务、需求
+GET {{host}}/api/admin/users?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{host}}/api/admin/services?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{host}}/api/admin/demands?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------
+###  公开页接口（无需 token）
+### ---------------------------------------------------------
+
+### 21. 工程师列表（仅 APPROVED）
+GET {{host}}/api/developers?page=1&pageSize=10
+
+### 22. 服务市场（仅 APPROVED + ONLINE）
+GET {{host}}/api/services?page=1&pageSize=10
+
+### 23. 需求大厅（仅 APPROVED + PUBLISHED/COMMUNICATING）
+GET {{host}}/api/demands?page=1&pageSize=10

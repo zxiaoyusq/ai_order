@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tasklist)",
+      "Bash(taskkill //F //IM \"Antigravity IDE.exe\")",
+      "Bash(taskkill //F //IM \"AntigravitySetup-stable-def9583aef9852ff94cb0dea16ede9bb6b095b30.exe\")",
+      "Bash(taskkill /F /IM \"Antigravity IDE.exe\" /T)",
+      "Bash(taskkill /F /IM \"AntigravitySetup-stable-def9583aef9852ff94cb0dea16ede9bb6b095b30.exe\" /T)",
+      "Bash(cmd //c 'taskkill /F /IM \"Antigravity IDE.exe\" /T')",
+      "Bash(cmd //c 'taskkill /F /IM \"AntigravitySetup-stable-def9583aef9852ff94cb0dea16ede9bb6b095b30.exe\" /T')",
+      "Bash(powershell *)",
+      "PowerShell(docker-compose *)"
+    ]
+  }
+}

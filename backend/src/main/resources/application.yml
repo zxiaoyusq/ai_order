@@ -1,0 +1,45 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: ai-dev-platform-server
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ai_dev_platform}
+    username: ${SPRING_DATASOURCE_USERNAME:ai_platform}
+    password: ${SPRING_DATASOURCE_PASSWORD:ai_platform_123}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: null
+
+jwt:
+  secret: ${JWT_SECRET:change-me-to-a-very-long-random-secret-string-at-least-64-chars-please}
+  expire-hours: 168
+
+logging:
+  level:
+    root: INFO
+    com.aiplatform: DEBUG
+    org.springframework.security: INFO
